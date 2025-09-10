@@ -101,7 +101,7 @@
     <h1 class="game-title">Zahra's Birthday Mission 😝</h1>
     <canvas id="gameCanvas"></canvas>
     <div class="controls">
-        Use the arrow keys to fly.
+        Tap the top or bottom half of the screen to fly.
     </div>
 
     <div id="messageBox">
@@ -145,7 +145,6 @@
             const cloudSpeed = 1;
             let gameActive = false;
             let specialMessage = "Happy birthday 3sl 🎉🎂<br>Hope you have a wonderful year, just like you ❤️😉";
-            let specialImage = null; // New variable for the image
             
             // New variables for the delay
             const initialBuildingDelay = 15;
@@ -235,25 +234,6 @@
                         size: Math.random() * 20 + 20
                     });
                 }
-            };
-
-            const setupGame = () => {
-                const imageUrl = prompt("Please enter the URL of the image you want to use for the surprise!", "");
-                if (imageUrl) {
-                    specialImage = new Image();
-                    specialImage.crossOrigin = "anonymous";
-                    specialImage.onload = () => {
-                        console.log("Image loaded successfully!");
-                    };
-                    specialImage.onerror = () => {
-                        console.error("Failed to load image. Using default message.");
-                        specialImage = null; // Reset to null if loading fails
-                    };
-                    specialImage.src = imageUrl;
-                } else {
-                    specialImage = null;
-                }
-                createClouds();
             };
 
             const drawRunway = () => {
@@ -464,21 +444,12 @@
                     messageBox.classList.add('show');
                     if (isFinal) {
                         messageTitle.textContent = "Great job, Agent Zahra";
-                        if (specialImage) {
-                            messageText.innerHTML = '';
-                            const img = document.createElement('img');
-                            img.src = specialImage.src;
-                            img.style.maxWidth = '100%';
-                            img.style.maxHeight = '300px';
-                            messageText.appendChild(img);
-                        } else {
-                            messageText.innerHTML = specialMessage;
-                        }
+                        messageText.innerHTML = specialMessage;
                     } else {
                         messageTitle.textContent = "WTF !!";
                         const messages = [
-                            "Wrong target you idiot",
-                            "Not that one nigga"
+                            "wrong target u idiot",
+                            "not that one nigga"
                         ];
                         const randomIndex = Math.floor(Math.random() * messages.length);
                         messageText.textContent = messages[randomIndex];
@@ -613,7 +584,7 @@
             playButton.addEventListener('click', startGame);
             restartButton.addEventListener('click', resetGame);
 
-            setupGame();
+            createClouds();
             drawInitialState();
         });
     </script>
