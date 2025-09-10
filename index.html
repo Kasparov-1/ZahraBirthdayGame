@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zahra's Birthday Mission</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #1a1a2e;
+            color: #fff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            flex-direction: column;
+            text-align: center;
+        }
+        .game-title {
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.5);
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+        }
+        canvas {
+            background: linear-gradient(#87CEEB, #ffffff);
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+            margin: 20px;
+            display: block;
+            touch-action: none; /* Prevents default browser touch gestures on canvas */
+        }
+        .controls {
+            margin-top: 20px;
+            color: #ccc;
+            font-family: sans-serif;
+        }
+        #messageBox {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            color: #1a1a2e;
+            padding: 30px 40px;
+            border-radius: 1rem;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.4);
+            text-align: center;
+            display: none;
+            animation: popIn 0.5s ease-out forwards;
+        }
+        #messageBox.show {
+            display: block;
+        }
+        @keyframes popIn {
+            from { transform: translate(-50%, -50%) scale(0.5); opacity: 0; }
+            to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+        }
+        .message-title {
+            font-size: clamp(1.5rem, 4vw, 2.5rem);
+            font-weight: bold;
+            color: #800080;
+            text-shadow: 1px 1px 2px #fff;
+        }
+        #restartButton {
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 9999px;
+            cursor: pointer;
+            transition: transform 0.2s ease, background-color 0.2s ease;
+        }
+        #restartButton:hover {
+            transform: scale(1.05);
+            background: #45a049;
+        }
+        #playButton {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            padding: 20px 40px;
+            background: #34d399;
+            color: white;
+            font-size: 1.5rem;
+            border: none;
+            border-radius: 9999px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(52, 211, 153, 0.4);
+            transition: transform 0.2s ease;
+        }
+        #playButton:hover {
+            transform: translate(-50%, -50%) scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <h1 class="game-title">Zahra's Birthday Mission 😝</h1>
+    <canvas id="gameCanvas"></canvas>
+    <div class="controls">
+        Use the arrow keys to fly.
+    </div>
+
+    <div id="messageBox">
+        <div class="message-title"></div>
+        <div id="messageText" class="mt-4 text-lg"></div>
+        <button id="restartButton">Play Again</button>
+    </div>
+    <button id="playButton">Play</button>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const canvas = document.getElementById('gameCanvas');
+            const ctx = canvas.getContext('2d');
+            const messageBox = document.getElementById('messageBox');
+            const messageTitle = messageBox.querySelector('.message-title');
+            const messageText = document.getElementById('messageText');
+            const restartButton = document.getElementById('restartButton');
+            const playButton = document.getElementById('playButton');
+
+            // Set canvas size for responsiveness
+            const setCanvasSize = () => {
+                const size = Math.min(window.innerWidth, window.innerHeight) * 0.8;
+                canvas.width = size;
+                canvas.height = size;
+            };
+            setCanvasSize();
+            window.addEventListener('resize', setCanvasSize);
+
+            const plane = {
+                x: 50, // Fixed horizontal position
+                y: canvas.height - 70, // Start on the runway
+                width: 40,
+                height: 20,
+                speedY: 0,
+                isTakingOff: false
+            };
+
+            const buildings = [];
+            const clouds = [];
+            const gameSpeed = 3; 
+            const cloudSpeed = 1;
+            let gameActive = false;
+            let specialMessage = "Happy birthday 3sl 🎉🎂<br>Hope you have a wonderful year, just like you ❤️😉";
+            let specialImage = null; // New variable for the image
+            
+            // New variables for the delay
+            const initialBuildingDelay = 15;
+            let currentBuildingDelay = initialBuildingDelay;
+            
+            // Function to create all regular buildings and final towers
+            const createBuildings = () => {
+                buildings.length = 0; // Clear existing buildings
+                const numBuildings = 10;
+                let currentX = canvas.width + 100;
+                const gap = 150;
+                const buildingWidth = 50;
+
+                for (let i = 0; i < numBuildings; i++) {
+                    let height;
+                    if (i === 0) {
+                        // First building is easy
+                        height = Math.random() * 80 + 20;
+                    } else {
+                        // All other buildings are of medium difficulty
+                        height = Math.random() * (canvas.height - 150) + 50;
+                    }
+
+                    buildings.push({
+                        x: currentX,
+                        y: canvas.height - 50 - height,
+                        width: buildingWidth,
+                        height: height,
+                        color: '#7f8c8d',
+                        isFinal: false
+                    });
+                    currentX += gap;
+                }
+
+                // Insert the two new buildings in the middle, with a regular look
+                const insertionIndex = Math.floor(buildings.length / 2);
+                
+                for (let i = 0; i < 2; i++) {
+                    const newBuildingHeight = Math.random() * (canvas.height - 150) + 50;
+                    buildings.splice(insertionIndex + i, 0, {
+                        x: buildings[insertionIndex].x + i * gap,
+                        y: canvas.height - 50 - newBuildingHeight,
+                        width: buildingWidth,
+                        height: newBuildingHeight,
+                        color: '#7f8c8d',
+                        isFinal: false
+                    });
+                }
+
+                // Update x-positions of subsequent buildings
+                for (let i = insertionIndex + 2; i < buildings.length; i++) {
+                    buildings[i].x += 2 * gap;
+                }
+                
+                currentX = buildings[buildings.length - 1].x + gap;
+                
+                // Add the two unique purple buildings (final target)
+                const finalBuildingWidth = 80; // A fixed, wider width for the final buildings
+                const firstPurpleHeight = canvas.height - 100;
+                buildings.push({
+                    x: currentX,
+                    y: canvas.height - 50 - firstPurpleHeight,
+                    width: finalBuildingWidth,
+                    height: firstPurpleHeight,
+                    color: '#800080',
+                    isFinal: true
+                });
+                currentX += gap;
+
+                const secondPurpleHeight = canvas.height;
+                buildings.push({
+                    x: currentX,
+                    y: canvas.height - 50 - secondPurpleHeight,
+                    width: finalBuildingWidth,
+                    height: secondPurpleHeight,
+                    color: '#800080',
+                    isFinal: true
+                });
+            };
+
+            const createClouds = () => {
+                clouds.length = 0;
+                for (let i = 0; i < 5; i++) {
+                    clouds.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * (canvas.height / 2),
+                        size: Math.random() * 20 + 20
+                    });
+                }
+            };
+
+            const setupGame = () => {
+                const imageUrl = prompt("Please enter the URL of the image you want to use for the surprise!", "");
+                if (imageUrl) {
+                    specialImage = new Image();
+                    specialImage.crossOrigin = "anonymous";
+                    specialImage.onload = () => {
+                        console.log("Image loaded successfully!");
+                    };
+                    specialImage.onerror = () => {
+                        console.error("Failed to load image. Using default message.");
+                        specialImage = null; // Reset to null if loading fails
+                    };
+                    specialImage.src = imageUrl;
+                } else {
+                    specialImage = null;
+                }
+                createClouds();
+            };
+
+            const drawRunway = () => {
+                ctx.fillStyle = '#6c7a89';
+                const runwayWidth = canvas.width;
+                const runwayHeight = 20;
+                const runwayX = 0;
+                const runwayY = canvas.height - 50;
+                
+                ctx.fillRect(runwayX, runwayY, runwayWidth, runwayHeight);
+                
+                ctx.fillStyle = '#ffffff';
+                const numLines = Math.floor(runwayWidth / 40);
+                const lineGap = 40;
+                for (let i = 0; i < numLines; i++) {
+                    const lineX = i * lineGap;
+                    ctx.fillRect(lineX, runwayY, 20, runwayHeight);
+                }
+            };
+
+            const drawClouds = () => {
+                clouds.forEach(cloud => {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                    ctx.beginPath();
+                    ctx.arc(cloud.x, cloud.y, cloud.size, 0, Math.PI * 2);
+                    ctx.arc(cloud.x + cloud.size * 0.8, cloud.y + cloud.size * 0.2, cloud.size * 0.7, 0, Math.PI * 2);
+                    ctx.arc(cloud.x - cloud.size * 0.8, cloud.y + cloud.size * 0.2, cloud.size * 0.6, 0, Math.PI * 2);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+            };
+
+            const drawPlane = () => {
+                ctx.fillStyle = '#3498db';
+                ctx.beginPath();
+                ctx.moveTo(plane.x, plane.y + plane.height / 2);
+                ctx.lineTo(plane.x + plane.width, plane.y + plane.height / 2);
+                ctx.lineTo(plane.x + plane.width * 0.9, plane.y + plane.height);
+                ctx.lineTo(plane.x + plane.width * 0.1, plane.y + plane.height);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#95a5a6';
+                ctx.beginPath();
+                ctx.moveTo(plane.x + plane.width * 0.6, plane.y + plane.height * 0.4);
+                ctx.lineTo(plane.x + plane.width * 0.8, plane.y + plane.height * 0.4);
+                ctx.lineTo(plane.x + plane.width * 0.75, plane.y + plane.height * 0.2);
+                ctx.lineTo(plane.x + plane.width * 0.65, plane.y + plane.height * 0.2);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#2c3e50';
+                ctx.fillRect(plane.x, plane.y, 5, 10);
+                
+                ctx.fillStyle = '#2c3e50';
+                ctx.fillRect(plane.x + plane.width * 0.3, plane.y + plane.height * 0.8, plane.width * 0.3, 5);
+                ctx.fillRect(plane.x + plane.width * 0.3, plane.y + plane.height * 0.2, plane.width * 0.3, 5);
+            };
+
+            const drawBuilding = (building) => {
+                if (building.isFinal) {
+                    // Draw the unique final buildings with geometric patterns
+                    ctx.fillStyle = building.color;
+                    ctx.fillRect(building.x, building.y + 15, building.width, building.height);
+
+                    // Add a geometric top
+                    ctx.fillStyle = '#cc00cc';
+                    ctx.beginPath();
+                    ctx.moveTo(building.x, building.y + 15);
+                    ctx.lineTo(building.x + building.width / 4, building.y);
+                    ctx.lineTo(building.x + building.width / 2, building.y + 10);
+                    ctx.lineTo(building.x + building.width * 3/4, building.y);
+                    ctx.lineTo(building.x + building.width, building.y + 15);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    // Draw special windows/lights in white
+                    ctx.fillStyle = '#ffffff';
+                    const windowWidth = 8;
+                    const windowHeight = 15;
+                    const windowGap = 10;
+                    const startX = building.x + (building.width / 2) - (windowWidth / 2);
+                    for (let y = building.y + 25; y < building.y + building.height - windowHeight; y += windowHeight + windowGap) {
+                        ctx.fillRect(startX, y, windowWidth, windowHeight);
+                    }
+
+                    // Add geometric lines on the building
+                    ctx.strokeStyle = '#9932CC'; // Darker purple for lines
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(building.x, building.y + building.height / 2);
+                    ctx.lineTo(building.x + building.width, building.y + building.height / 2);
+                    ctx.moveTo(building.x + building.width / 4, building.y);
+                    ctx.lineTo(building.x + building.width / 4, building.y + building.height + 15);
+                    ctx.moveTo(building.x + building.width * 3 / 4, building.y);
+                    ctx.lineTo(building.x + building.width * 3 / 4, building.y + building.height + 15);
+                    ctx.stroke();
+
+                } else {
+                    // Draw the regular buildings with windows
+                    ctx.fillStyle = building.color;
+                    ctx.fillRect(building.x, building.y, building.width, building.height);
+
+                    const windowWidth = 8;
+                    const windowHeight = 15;
+                    const windowGap = 10;
+                    const numWindowsX = Math.floor(building.width / (windowWidth + windowGap));
+                    const numWindowsY = Math.floor(building.height / (windowHeight + windowGap));
+                    const startX = building.x + (building.width - numWindowsX * (windowWidth + windowGap)) / 2 + windowGap / 2;
+                    const startY = building.y + windowGap;
+
+                    ctx.fillStyle = '#b3e5fc';
+                    for (let y = 0; y < numWindowsY; y++) {
+                        for (let x = 0; x < numWindowsX; x++) {
+                            const windowX = startX + x * (windowWidth + windowGap);
+                            const windowY = startY + y * (windowHeight + windowGap);
+                            ctx.fillRect(windowX, windowY, windowWidth, windowHeight);
+                        }
+                    }
+                }
+            };
+
+            const drawGround = () => {
+                ctx.fillStyle = '#27ae60';
+                ctx.fillRect(0, canvas.height - 50, canvas.width, 50);
+            };
+
+            const checkCollision = () => {
+                for (const building of buildings) {
+                    if (
+                        plane.x < building.x + building.width &&
+                        plane.x + plane.width > building.x &&
+                        plane.y < building.y + building.height &&
+                        plane.y + plane.height > building.y
+                    ) {
+                        return building;
+                    }
+                }
+                return null;
+            };
+
+            const showExplosionAndMessage = (isFinal) => {
+                gameActive = false;
+                
+                let particles = [];
+                for (let i = 0; i < 200; i++) {
+                    particles.push({
+                        x: plane.x + plane.width / 2,
+                        y: plane.y + plane.height / 2,
+                        size: Math.random() * 5 + 2,
+                        vx: (Math.random() - 0.5) * 20,
+                        vy: (Math.random() - 0.5) * 20,
+                        color: `hsl(${Math.random() * 360}, 100%, 50%)`,
+                        opacity: 1,
+                        type: 'explosion'
+                    });
+                }
+                
+                if (isFinal) {
+                    const balloonColors = ['#ff6347', '#4CAF50', '#3498db', '#8e44ad', '#f1c40f'];
+                    for (let i = 0; i < 50; i++) {
+                        particles.push({
+                            x: plane.x + plane.width / 2,
+                            y: plane.y + plane.height / 2,
+                            size: Math.random() * 10 + 5,
+                            vx: (Math.random() - 0.5) * 5,
+                            vy: -(Math.random() * 5 + 5),
+                            color: balloonColors[Math.floor(Math.random() * balloonColors.length)],
+                            opacity: 1,
+                            type: 'balloon'
+                        });
+                    }
+                }
+
+                const explode = () => {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    drawGround();
+                    
+                    buildings.forEach(drawBuilding);
+
+                    particles.forEach(p => {
+                        p.x += p.vx;
+                        p.y += p.vy;
+                        
+                        if (p.type === 'explosion') {
+                            p.opacity -= 0.02;
+                            p.size *= 0.98;
+                        } else if (p.type === 'balloon') {
+                            p.opacity -= 0.005;
+                            p.vy *= 0.98;
+                        }
+
+                        ctx.fillStyle = p.color;
+                        ctx.globalAlpha = p.opacity;
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                        ctx.fill();
+                    });
+                    
+                    ctx.globalAlpha = 1;
+                    if (particles.some(p => p.opacity > 0)) {
+                        requestAnimationFrame(explode);
+                    }
+                };
+                explode();
+
+                setTimeout(() => {
+                    messageBox.classList.add('show');
+                    if (isFinal) {
+                        messageTitle.textContent = "Great job, Agent Zahra";
+                        if (specialImage) {
+                            messageText.innerHTML = '';
+                            const img = document.createElement('img');
+                            img.src = specialImage.src;
+                            img.style.maxWidth = '100%';
+                            img.style.maxHeight = '300px';
+                            messageText.appendChild(img);
+                        } else {
+                            messageText.innerHTML = specialMessage;
+                        }
+                    } else {
+                        messageTitle.textContent = "WTF !!";
+                        const messages = [
+                            "Wrong target you idiot",
+                            "Not that one nigga"
+                        ];
+                        const randomIndex = Math.floor(Math.random() * messages.length);
+                        messageText.textContent = messages[randomIndex];
+                    }
+                }, 1000);
+            };
+
+            const resetGame = () => {
+                plane.y = canvas.height - 70;
+                plane.speedY = 0;
+                plane.isTakingOff = false;
+                gameActive = false;
+                buildings.length = 0;
+                messageBox.classList.remove('show');
+                playButton.style.display = 'block';
+                drawInitialState();
+            };
+
+            const drawInitialState = () => {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                drawGround();
+                drawRunway();
+                drawPlane();
+            };
+            
+            const gameLoop = () => {
+                if (!gameActive) {
+                    drawInitialState();
+                    return;
+                }
+
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                drawGround();
+
+                // Wait for the delay to finish before moving buildings
+                if (currentBuildingDelay > 0) {
+                    currentBuildingDelay--;
+                } else {
+                    // Move buildings towards the plane
+                    buildings.forEach(building => {
+                        building.x -= gameSpeed;
+                        drawBuilding(building);
+                    });
+                    // Remove off-screen buildings
+                    for(let i = buildings.length - 1; i >= 0; i--) {
+                        if (buildings[i].x + buildings[i].width < 0) {
+                            buildings.splice(i, 1);
+                        }
+                    }
+                }
+                
+                clouds.forEach(cloud => {
+                    cloud.x -= cloudSpeed;
+                    if (cloud.x + cloud.size < 0) {
+                        cloud.x = canvas.width + cloud.size;
+                        cloud.y = Math.random() * (canvas.height / 2);
+                    }
+                });
+                drawClouds();
+                drawPlane();
+
+                if (plane.isTakingOff) {
+                    plane.y -= 2;
+                    if (plane.y <= canvas.height / 2) {
+                        plane.isTakingOff = false;
+                    }
+                }
+
+                plane.y += plane.speedY;
+
+                if (plane.y < 0) plane.y = 0;
+                if (plane.y + plane.height > canvas.height - 50) plane.y = canvas.height - 50 - plane.height;
+
+                const hitBuilding = checkCollision();
+                if (hitBuilding) {
+                    showExplosionAndMessage(hitBuilding.isFinal);
+                } else {
+                    requestAnimationFrame(gameLoop);
+                }
+            };
+            
+            const startGame = () => {
+                plane.isTakingOff = true;
+                gameActive = true;
+                playButton.style.display = 'none';
+                
+                createBuildings();
+                
+                currentBuildingDelay = initialBuildingDelay;
+                gameLoop();
+            };
+
+            window.addEventListener('keydown', (e) => {
+                if (!gameActive) return;
+                const speed = 5;
+                switch (e.key) {
+                    case 'ArrowUp':
+                        plane.speedY = -speed;
+                        break;
+                    case 'ArrowDown':
+                        plane.speedY = speed;
+                        break;
+                }
+            });
+
+            // Stop the plane when the key is released
+            window.addEventListener('keyup', (e) => {
+                if (!gameActive) return;
+                // Only reset speed if the released key was an arrow key
+                if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                    plane.speedY = 0;
+                }
+            });
+
+            canvas.addEventListener('touchstart', (e) => {
+                if (!gameActive) return;
+                const touchY = e.touches[0].clientY;
+                const canvasRect = canvas.getBoundingClientRect();
+                const relativeTouchY = touchY - canvasRect.top;
+                const speed = 5;
+                if (relativeTouchY < canvas.height / 2) {
+                    plane.speedY = -speed;
+                } else {
+                    plane.speedY = speed;
+                }
+            });
+
+            canvas.addEventListener('touchend', () => {
+                plane.speedY = 0;
+            });
+
+            playButton.addEventListener('click', startGame);
+            restartButton.addEventListener('click', resetGame);
+
+            setupGame();
+            drawInitialState();
+        });
+    </script>
+</body>
+</html>
